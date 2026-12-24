@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>汽水音乐安全验证</title>
+<style>
+  html, body { margin: 0; padding: 0; min-height: 100%; background: #f4f5f7; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #1f2329; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+  #card { width: 380px; max-width: 92vw; min-height: 320px; background: #fff; border-radius: 18px; box-shadow: 0 10px 36px rgba(0, 0, 0, .12); padding: 22px 24px 26px; box-sizing: border-box; }
+  #title { font-size: 18px; font-weight: 600; text-align: center; }
+  #status { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #646a73; text-align: center; min-height: 22px; }
+  #verify-root { margin-top: 14px; min-height: 220px; display: flex; align-items: center; justify-content: center; }
+  #hint { margin-top: 12px; font-size: 12px; color: #8f959e; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div id="card">
+    <div id="title">汽水音乐安全验证</div>
+    <div id="status">正在加载安全验证组件…</div>
+    <div id="verify-root"></div>
+    <div id="hint">完成后本窗口会自动关闭提示，可以手动关闭并回到 Cloudy 查看登录结果。</div>
+  </div>
+  <script>
+    window.qsLog = function (message, kind) {
+      try {
+        fetch('/__log', { method: 'POST', body: JSON.stringify({ message: String(message || ''), kind: kind || 'info' }) });
+      } catch (ignored) {}
+    };
+  </script>
+  <script src="/react.js"></script>
+  <script src="/react-dom.js"></script>
+  <script>
+    window.ucSecondVerifyReact = window.React;
+    window.ucSecondVerifyReactDom = window.ReactDOM;
+  </script>
+  <script src="/sdk-glue.js"></script>
+  <script>
+    try {
+      if (typeof window._SdkGlueInit === 'function') {
+        window._SdkGlueInit({
+          self: { aid: 386088, pageId: 24554 },
+          bdms: { aid: 386088, paths: ['/passport', '/luna'] }
+        });
+      }
+    } catch (error) {
+      window.qsLog('sdk glue init failed: ' + (error && error.message || error), 'warn');
+    }
+  </script>
+  <script>
+    (function () {
+      var decision = __DECISION__;
+      var generalParams = __GENERAL__;
+      var statusEl = document.getElementById('status');
+      var finished = false;
+      function setStatus(text) {
+        statusEl.textContent = String(text || '');
+      }
+      function report(result) {
+        if (finished) return;
+        finished = true;
+        var payload = result && typeof result === 'object' ? result : { status: false, message: String(result || '验证未完成') };
+        try {
+          payload = JSON.parse(JSON.stringify(payload));
+        } catch (error) {
+          payload = { status: false, message: '验证结果无法序列化' };
+        }
+        fetch('/__report', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function () {
+          setStatus(payload && payload.status === true ? '验证完成，请回到 Cloudy 查看登录结果（此窗口可关闭）' : '验证未完成，请重新登录后再试');
+        }).catch(function (error) {
+          setStatus('验证结果回传失败：' + (error && error.message || error));
+        });
+      }
+
+      function normalizeEventParams(value) {
+        if (!value) return {};
+        if (typeof value === 'string') {
+          try { return JSON.parse(value); } catch (error) { return {}; }
+        }
+        return typeof value === 'object' ? value : {};
+      }
+
+      function start() {
+        if (!decision || !decision.url) {
+          setStatus('上游没有返回验证组件地址');
+          report({ status: false, message: 'missing verify url' });
+          return;
+        }
+        var eventParams = normalizeEventParams(decision.event_params);
+        var resource;
+        try {
+          resource = new URL(String(decision.url), 'https://api.qishui.com/');
+        } catch (error) {
+          setStatus('验证组件地址无效');
+          report({ status: false, message: 'invalid verify url' });
+          return;
+        }
+        resource.searchParams.set('aid', '386088');
+        resource.searchParams.set('verify_reason', String(eventParams.verify_reason || ''));
+        resource.searchParams.set('verify_scene', String(eventParams.verify_scene || ''));
+        window.$$account_verify_portrait_id = decision.verify_portrait_id || '';
+
+        var script = document.createElement('script');
+        script.type = 'text/javascript';
+        script.crossOrigin = 'anonymous';
+        script.src = resource.toString();
+        script.onload = function () {
+          try {
+            if (typeof window.ucWebSecondVerify !== 'function') {
+              throw new Error('官方验证组件未导出 ucWebSecondVerify');
+            }
+            setStatus('请在下方完成安全验证');
+            var data = {
+              verifyFinishCallback: function (result) {
+                report(result);
+              },
+              aid: 386088,
+              isNewVerifyUI: true,
+              generalParams: generalParams || {},
+              newSecondVerifyWebOptions: { host: 'https://api.qishui.com', verifyAppName: '汽水音乐移动端' },
+              newSecondVerificationCall: { reportAppLog: function () {} },
+              event_params: eventParams,
+              monitorTime: {
+                startTime: Date.now(),
+                fetchEndTime: Date.now(),
+                scriptLoadStartTime: 0,
+                scriptLoadEndTime: Date.now(),
+                renderStartTime: Date.now()
+              },
+              fun: decision.verify_from === 'verify_center' ? 'verify_center' : 'verify',
+              uc_account_verify_version: '1.0.29'
+            };
+            for (var key in decision) {
+              if (Object.prototype.hasOwnProperty.call(decision, key)) data[key] = decision[key];
+            }
+            data.event_params = eventParams;
+            if (!data.newSecondVerifyWebOptions) {
+              data.newSecondVerifyWebOptions = { host: 'https://api.qishui.com', verifyAppName: '汽水音乐移动端' };
+            }
+            window.ucWebSecondVerify(data);
+          } catch (error) {
+            window.qsLog('verify render failed: ' + (error && error.stack || error), 'error');
+            setStatus('加载验证界面失败：' + (error && error.message || error));
+            report({ status: false, message: String(error && error.message || error) });
+          }
+        };
+        script.onerror = function () {
+          window.qsLog('verify script load failed: ' + resource.toString(), 'error');
+          setStatus('验证组件加载失败，请检查网络后重新登录');
+          report({ status: false, message: 'verify script load failed' });
+        };
+        document.head.appendChild(script);
+      }
+      start();
+    })();
+  </script>
+</body>
+</html>

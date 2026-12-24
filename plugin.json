@@ -1,0 +1,45 @@
+{
+  "id": "qishui",
+  "name": "汽水音乐",
+  "version": "1.0.2",
+  "description": "汽水音乐音源插件：搜索、播放、逐字歌词、专辑、歌手、歌单、发现页、推荐流、评论与账号歌单",
+  "author": "cloudy-qishui",
+  "main": "index.js",
+  "playback": "stream",
+  "minAppVersion": "0.1.20",
+  "permissions": {
+    "network": [
+      "open.douyin.com",
+      "api.qishui.com"
+    ],
+    "process": [
+      "bin/qishui-verify.exe"
+    ]
+  },
+  "cloudy": {
+    "api": 1,
+    "minVersion": "1.5.5",
+    "extensions": {
+      "discover": 1,
+      "radio": 1,
+      "library": 1,
+      "threads": 1,
+      "download": 1
+    },
+    "qualities": [
+      { "id": "standard", "label": "标准 64k AAC" },
+      { "id": "high", "label": "高品 128k AAC" },
+      { "id": "highest", "label": "极高 256k AAC" }
+    ],
+    "services": ["secrets", "emit"]
+  },
+  "settings": [
+    {
+      "key": "diagnose",
+      "label": "登录与音源状态",
+      "help": "查看当前账号、凭据保存位置、设备标识与最近一次登录结果（不显示 Cookie）",
+      "type": "action",
+      "button": "查看状态"
+    }
+  ]
+}

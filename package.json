@@ -1,0 +1,13 @@
+{
+  "name": "cloudy-plugin-qishui",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "description": "Cloudy 汽水音乐音源插件（同时兼容 MyGo Music 基础导出）",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/cloudy.test.js tests/login.test.js",
+    "test:live": "node --test tests/live.test.mjs",
+    "check": "node --check index.js && node --test tests/core.test.js tests/cloudy.test.js tests/login.test.js"
+  }
+}
